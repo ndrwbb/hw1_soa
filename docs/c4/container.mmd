@@ -1,0 +1,50 @@
+flowchart LR
+  %% C4 Container (упрощённо в Mermaid)
+
+  user[Person: Покупатель]
+  seller[Person: Продавец]
+  admin[Person: Админ/Операторы]
+
+  subgraph System[Marketplace Platform]
+    bff[BFF / API Gateway\n(REST, AuthN/AuthZ, rate limit)]
+    userSvc[User Service\n(покупатели/продавцы, профили)]
+    catalogSvc[Catalog Service\n(товары, цены, остатки)]
+    feedSvc[Feed/Recommendation Service\n(персонализированная лента)]
+    orderSvc[Order Service\n(оформление заказов)]
+    paymentSvc[Payment Service\n(платежи, учёт транзакций)]
+    notifSvc[Notification Service\n(email/push/sms)]
+    broker[(Message Broker\nKafka/RabbitMQ)]
+  end
+
+  subgraph Data[Datastores (database-per-service)]
+    userDB[(User DB)]
+    catalogDB[(Catalog DB)]
+    feedDB[(Feed/Model DB)]
+    orderDB[(Order DB)]
+    paymentDB[(Payment DB)]
+    notifDB[(Notification DB)]
+  end
+
+  user -->|HTTPS| bff
+  seller -->|HTTPS| bff
+  admin -->|HTTPS| bff
+
+  bff -->|REST sync| userSvc
+  bff -->|REST sync| catalogSvc
+  bff -->|REST sync| feedSvc
+  bff -->|REST sync| orderSvc
+
+  orderSvc -->|REST sync| paymentSvc
+
+  %% async events
+  orderSvc -->|OrderCreated/StatusChanged (async)| broker
+  paymentSvc -->|PaymentSucceeded/Failed (async)| broker
+  broker -->|events (async)| notifSvc
+  broker -->|events (async)| feedSvc
+
+  userSvc --> userDB
+  catalogSvc --> catalogDB
+  feedSvc --> feedDB
+  orderSvc --> orderDB
+  paymentSvc --> paymentDB
+  notifSvc --> notifDB
